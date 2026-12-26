@@ -309,6 +309,30 @@ body.danger #dang{animation:dpulse 1s ease-in-out infinite}
 .big{min-height:62px;border-radius:999px;background:var(--red);font-size:25px;font-weight:800}
 .ghost{min-height:52px;border-radius:999px;background:rgba(255,255,255,.12);font-size:18px;font-weight:700}
 .boom{font-size:120px;line-height:1;animation:boom .6s ease-out}
+.why{text-align:left;display:flex;flex-direction:column;gap:10px;background:rgba(0,0,0,.22);border-radius:20px;padding:12px 8px}
+.why h3{margin:0;font-size:24px;text-align:center}
+.tl{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.tl div{min-width:62px;border-radius:14px;padding:4px 6px;text-align:center;background:rgba(255,255,255,.08);font-size:14px;line-height:1.15;border:3px solid transparent}
+.tl div b{display:block;font-size:26px}
+.tl .ok{background:rgba(43,182,115,.25)}.tl .bad{border-color:#ff4d4d;background:rgba(255,77,77,.3);animation:pulse .8s infinite alternate}.tl .todo{opacity:.45}
+.tl i{font-style:normal;color:#ff8a80;font-weight:800}
+.reason{font-size:20px;font-weight:800;text-align:center;margin:0}
+.why details{background:rgba(255,255,255,.07);border-radius:16px;padding:8px 12px}
+.why summary{font-size:18px;font-weight:800;cursor:pointer;list-style:none}
+.why summary::-webkit-details-marker{display:none}
+.why summary::before{content:'▶ ';font-size:14px}.why details[open] summary::before{content:'▼ '}
+.why .who{margin:6px 0;font-size:17px}
+.shots{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:6px}
+.shot{display:flex;flex-direction:column;gap:4px;align-items:center}
+.shot>small{font-size:15px;font-weight:700}
+.shot>div{border-radius:12px;overflow:hidden;pointer-events:none;border:3px solid rgba(255,255,255,.3)}
+.shot .sL{background:linear-gradient(180deg,#3a2524,#2a1f24)}.shot .sR{background:linear-gradient(180deg,#1d3240,#1b2633)}
+.shot .sL .av{background:var(--p0)}.shot .sR .av{background:var(--p1)}
+.shot .in{display:flex;flex-direction:column;gap:8px;padding:10px 14px;overflow:hidden}
+.tapme{outline:6px solid #ff2d2d!important;outline-offset:3px;box-shadow:0 0 0 6px rgba(255,45,45,.35),0 0 26px #ff2d2d!important;position:relative;z-index:2}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.06)}}
+.card:has(.why){width:min(940px,100%)}
+.tip{margin:6px 0 0;font-size:16px;background:rgba(255,210,63,.15);border-radius:12px;padding:6px 10px}
 .stars{font-size:56px;letter-spacing:6px}.stars .off{opacity:.25}
 @keyframes wob{to{transform:rotate(8deg) scale(1.05)}}
 @keyframes blink{to{opacity:.45}}
@@ -1141,7 +1165,7 @@ function dealRoles(ks){
 }
 function startBomb(){
   const L=LEVELS[S.level-1];
-  B={L,t:L.t,mis:0,stage:0,run:false,over:false,lock:false,m:null,lastSec:-1,
+  B={L,t:L.t,mis:0,stage:0,run:false,over:false,lock:false,m:null,lastSec:-1,log:[],errs:[],stT:L.t,pre:null,
      list:dealRoles(pickMods(L.n))};
   $('lvname').textContent=L.boss?'👹 Màn trùm':'Màn '+S.level;
   show('game');nextStage(true);
@@ -1219,13 +1243,14 @@ function countdown(done){const b=B;let n=3;
   const step=()=>{if(B!==b||!B||B.over)return;FX('cd'+n);if(n>0){SFX.beep();n--;setTimeout(step,800)}else{SFX.go();done()}};step()}
 function mistake(msg){
   if(!B||B.over||B.lock)return;B.mis++;SFX.bad();renderTop();
+  B.errs.push({st:B.stage,k:B.list[B.stage].k,msg,snap:fillCv(B.pre||snapBoth(null,null))});B.pre=null;
   const pen=B.L.tier===2?15:0;B.t-=pen;
   toast('❌ '+msg+` (sai ${B.mis}/3${pen?', -15 giây':''})`,'bad');
   shake();FX('bad');
-  if(B.mis>=3)setTimeout(()=>explode('Sai 3 lần rồi!'),500);
+  if(B.mis>=3){B.lock=true;setTimeout(()=>explode('Sai 3 lần rồi!','mis'),500)}
 }
 function solved(){
-  if(!B||B.lock||B.over)return;B.lock=true;SFX.cut();SFX.stage();FX('ok');toast('✅ Xong bước '+(B.stage+1)+'!','good');
+  if(!B||B.lock||B.over)return;B.lock=true;B.log[B.stage]=Math.max(0,Math.round(B.stT-B.t));B.stT=B.t;SFX.cut();SFX.stage();FX('ok');toast('✅ Xong bước '+(B.stage+1)+'!','good');
   B.stage++;renderTop();setTimeout(()=>{if(B&&!B.over)nextStage()},1000);
 }
 function rerender(p){if(B&&!B.over)renderSide(p)}
@@ -1235,7 +1260,7 @@ for(const [id,p] of [['L',0],['R',1]])$(id).addEventListener('pointerdown',e=>{
   const el=e.target.closest('[data-act]');if(!el)return;
   if(NET.on&&NET.role==='guest'){e.preventDefault();unlockAudio();netSend({t:'a',ds:{...el.dataset}});return}
   if(!B||!B.run||B.over||B.lock)return;e.preventDefault();unlockAudio();
-  B.m.act(p,el.dataset.act,el);
+  B.pre=snapBoth(p,el);B.m.act(p,el.dataset.act,el);
 });
 
 /* ---------- Mở đầu và kết thúc ---------- */
@@ -1251,10 +1276,57 @@ function showRules(){
   <button class="big" data-a="go">Bắt đầu đếm giờ!</button>`);
 }
 function stopRun(){B.run=false;B.over=true;document.body.classList.remove('danger');$('timer').classList.remove('live')}
-function explode(why){
-  if(!B||B.over)return;stopRun();SFX.fizz();const b=B;
+/* ---------- Ghi lại để giải thích vì sao bom nổ ----------
+   Mỗi lần bấm, chụp lại hai nửa màn hình (khoanh đỏ chỗ vừa bấm). Nếu lần bấm đó bị tính là sai thì giữ ảnh lại. */
+function cvURL(c){try{if(!c.width)return '';const t=document.createElement('canvas'),tw=Math.min(c.width,420);t.width=tw;t.height=Math.max(1,Math.round(c.height*tw/c.width));t.getContext('2d').drawImage(c,0,0,t.width,t.height);return t.toDataURL('image/jpeg',.75)}catch(e){return ''}}
+function snapPanel(p){
+  const src=p===0?$('L'):$('R'),w=src.clientWidth||600,h=src.clientHeight||700,cl=src.cloneNode(true);
+  const a=src.querySelectorAll('canvas'),b=cl.querySelectorAll('canvas');
+  /* Hình vẽ trên canvas (mê cung) chỉ chụp khi có lỗi sai, để lúc bấm bình thường không bị chậm */
+  a.forEach((c,i)=>{const im=document.createElement('img');im.setAttribute('data-cv',(p===0?'L':'R')+i);im.className=c.className;im.style.cssText=`width:${c.clientWidth||200}px;height:${c.clientHeight||200}px;display:block;object-fit:fill`;b[i].replaceWith(im)});
+  cl.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  return{w,h,html:cl.innerHTML};
+}
+function snapBoth(p,el){
+  if(el)el.classList.add('tapme');
+  let s;try{s={p,L:snapPanel(0),R:snapPanel(1)}}catch(e){s={p,L:null,R:null}}
+  if(el)el.classList.remove('tapme');return s;
+}
+function fillCv(s){for(const [k,p] of [['L',0],['R',1]]){const sn=s[k];if(!sn)continue;(p===0?$('L'):$('R')).querySelectorAll('canvas').forEach((c,i)=>{const u=cvURL(c);sn.html=sn.html.replace(`data-cv="${k}${i}"`,u?`src="${u}"`:'')})}return s}
+function shotHTML(sn,side,label){
+  if(!sn)return '';const W=Math.min(330,Math.max(220,(Math.min(innerWidth,940)-150)/2|0)),z=Math.min(.6,W/sn.w).toFixed(3);
+  return `<div class="shot"><small>${label}</small><div class="s${side}" style="width:${Math.round(sn.w*z)}px;height:${Math.round(sn.h*z)}px"><div class="in" style="zoom:${z};width:${sn.w}px;height:${sn.h}px">${sn.html}</div></div></div>`;
+}
+const fmtS=s=>s>=60?Math.floor(s/60)+' phút '+(s%60)+' giây':s+' giây';
+function whyHTML(b,kind){
+  const st=b.stage,cur=b.list[st],errAt=i=>b.errs.filter(e=>e.st===i).length;
+  const tl=b.list.map((it,i)=>{const n=errAt(i),cls=i<st?'ok':i===st?'bad':'todo';
+    return `<div class="${cls}"><b>${i<st?'✅':i===st?'💥':INFO[it.k].icon}</b>${INFO[it.k].title}<br>${i<st?'⏱️ '+fmtS(b.log[i]||0):i===st?'Bom nổ ở đây':'Chưa tới'}${n?`<br><i>❌×${n}</i>`:''}</div>`}).join('');
+  const roleOf=(i,p)=>{const it=b.list[i];if(BOTH.has(it.k))return '🤝';return p===(it.swap?1:0)?'🛠️ người làm':'📖 người giữ thông tin'};
+  const tipOf=k=>BOTH.has(k)?'💡 Câu này hai bạn cùng làm. Trước khi bấm, hãy so với nhau từng ô và nói to "mình bấm ô này nhé".'
+    :'💡 Bạn 📖 giữ thông tin đọc thật chậm từng ý. Bạn 🛠️ làm nhắc lại một lần rồi mới bấm.';
+  let reason,body='';
+  if(kind==='time'){
+    const used=Math.max(0,Math.round(b.stT-Math.max(0,b.t)));
+    reason=`⏰ Hết giờ khi đang làm bước ${st+1}: ${INFO[cur.k].icon} ${INFO[cur.k].title} (đã mất ${fmtS(used)} ở bước này).`;
+    const now=fillCv(snapBoth(null,null)),doer=BOTH.has(cur.k)?0:(cur.swap?1:0);
+    body=`<details open><summary>Lúc hết giờ, hai bạn đang thấy thế này</summary>
+      <div class="shots">${shotHTML(doer===0?now.L:now.R,doer===0?'L':'R',`${NAME(doer)} (${roleOf(st,doer)})`)}${shotHTML(doer===0?now.R:now.L,doer===0?'R':'L',`${NAME(1-doer)} (${roleOf(st,1-doer)})`)}</div>
+      <p class="tip">💡 Bước này làm lâu quá. Lần sau, bạn giữ thông tin nói ngắn gọn từng ý, bạn làm hỏi lại ngay khi chưa hiểu.</p></details>`;
+  }else reason='❌ Sai đủ 3 lần nên bom nổ. Xem lại từng lần sai bên dưới nhé.';
+  body+=b.errs.map((e,j)=>{const it=b.list[e.st],sn=e.snap,p=sn.p,o=p==null?null:1-p;
+    const shots=p==null?shotHTML(sn.L,'L',NAME(0))+shotHTML(sn.R,'R',NAME(1))
+      :shotHTML(p===0?sn.L:sn.R,p===0?'L':'R',`👆 ${NAME(p)} bấm (${roleOf(e.st,p)})`)+shotHTML(o===0?sn.L:sn.R,o===0?'L':'R',`${NAME(o)} (${roleOf(e.st,o)})`);
+    return `<details ${kind!=='time'&&j===b.errs.length-1?'open':''}><summary>Lần sai ${j+1} · Bước ${e.st+1} ${INFO[it.k].icon} ${INFO[it.k].title}: ${e.msg}</summary>
+      ${p==null?'':`<p class="who">Chỗ có <b style="color:#ff6b6b">viền đỏ</b> là chỗ ${NAME(p)} vừa bấm. Đặt hai hình cạnh nhau để tìm chỗ khác nhau nhé.</p>`}
+      <div class="shots">${shots}</div><p class="tip">${tipOf(it.k)}</p></details>`}).join('');
+  return `<div class="why"><h3>🔍 Vì sao bom nổ?</h3><div class="tl">${tl}</div><p class="reason">${reason}</p>${body}</div>`;
+}
+function explode(why,kind){
+  if(!B||B.over)return;const whyH=(()=>{try{return whyHTML(B,kind)}catch(e){return ''}})();stopRun();SFX.fizz();const b=B;
   setTimeout(()=>{SFX.boom();FX('boom')},450);
-  setTimeout(()=>{if(B!==b)return;overlay(`<div class="boom">💥</div><h2>BÙM! Bom nổ rồi!</h2><p>${why} Các bạn đã gỡ được ${b.stage}/${b.list.length} bước. Bình tĩnh, nói rõ với nhau rồi thử lại nhé!</p>
+  setTimeout(()=>{if(B!==b)return;overlay(`<div class="boom">💥</div><h2>BÙM! Bom nổ rồi!</h2><p>${why} Các bạn đã gỡ được ${b.stage}/${b.list.length} bước.</p>
+  ${whyH}
   <button class="big" data-a="retry">Thử lại</button><button class="ghost" data-a="menu">Về màn hình chính</button>`)},1900);
 }
 function win(){
@@ -1361,7 +1433,7 @@ function onHostData(d){
     if(!B||!B.run||B.over||B.lock||!d.ds)return;
     const sel=Object.entries(d.ds).map(([k,v])=>`[data-${k}="${CSS.escape(String(v))}"]`).join('');
     let el=null;try{el=$('R').querySelector(sel)}catch(e){}
-    if(el)B.m.act(1,d.ds.act,el);
+    if(el){B.pre=snapBoth(1,el);B.m.act(1,d.ds.act,el)}
   }
 }
 function onGuestData(d){
@@ -1399,7 +1471,7 @@ const ro=new ResizeObserver(()=>{if(B&&B.m&&B.m.redraw)B.m.redraw()});ro.observe
 let last=performance.now();
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;
-  if(B&&B.run&&!B.over){B.t-=dt;if(B.m&&B.m.tick)B.m.tick(dt);updTimer();if(B.t<=0)explode('Hết giờ rồi!')}
+  if(B&&B.run&&!B.over){B.t-=dt;if(B.m&&B.m.tick)B.m.tick(dt);updTimer();if(B.t<=0)explode('Hết giờ rồi!','time')}
   else if(B)updTimer();
   netTick(now);
   requestAnimationFrame(loop);
